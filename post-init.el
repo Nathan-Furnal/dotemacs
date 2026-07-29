@@ -75,8 +75,8 @@
 (add-hook 'after-init-hook #'save-place-mode)
 
 ;;;========================================
- ;;; Better defaults
- ;;;========================================
+;;; Better defaults
+;;;========================================
 
 ;;; Improve defaults with packages (not builtins)
 
@@ -121,6 +121,12 @@
   (setq treesit-auto-langs (remq 'clojure treesit-auto-langs))
   (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode))
+
+;; Better selection -> treesit aware expand-region
+(use-package expreg
+  :ensure t
+  :bind (("C-=" . expreg-expand)
+         ("C--" . expreg-contract)))
 
 ;; Rainbow parens
 (use-package rainbow-delimiters
@@ -616,6 +622,7 @@
   :pin melpa
   :ensure t
   :defer t
+  :custom (nov-text-width 80)
   :commands (nov-mode)
   :mode ("\\.epub\\'" . nov-mode))
 
