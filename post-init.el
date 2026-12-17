@@ -157,7 +157,13 @@
   (exec-path-from-shell-shell-name "fish")
   (exec-path-from-shell-arguments nil)
   (exec-path-from-shell-variables
-   '("PATH" "MANPATH" "SSH_AUTH_SOCK" "SSH_AGENT_PID" "GPG_AGENT_INFO"))
+   '("PATH" "MANPATH" "SSH_AUTH_SOCK" "SSH_AGENT_PID" "GPG_AGENT_INFO"
+     ;; flatpak-spawn and D-Bus tooling need the host session bus; the toolbx
+     ;; fish session always has it.
+     "DBUS_SESSION_BUS_ADDRESS"
+     ;; Pi harness git override, exported by the toolbx fish config so a
+     ;; planted core.fsmonitor cannot run when git is called from Emacs.
+     "GIT_CONFIG_COUNT" "GIT_CONFIG_KEY_0" "GIT_CONFIG_VALUE_0"))
   :config
   (exec-path-from-shell-initialize)
   ;; Fixing XDG open usage for Emacs inside toolbx
@@ -422,12 +428,6 @@
   (("C-x C-;" . jinx-languages)
    ("M-$" . jinx-correct)))
 
-;; Syntax checking for GNU Emacs
-(use-package flymake
-  :pin gnu
-  :ensure t
-  :defer t)
-
 ;; Grammar checking
 (use-package langtool
   :pin melpa
@@ -526,15 +526,6 @@
      (output-dvi "xdvi")
      (output-pdf "PDF Tools")
      (output-html "xdg-open"))))
-
-;; My custom templates for LaTeX
-(use-package template
-  :ensure nil
-  :defer t
-  :hook (org-mode . (lambda ()
-			   (load-file
-			    (expand-file-name
-			     (concat user-emacs-directory "latex/template.el"))))))
 
 ;; CDLaTeX is a minor mode supporting fast insertion of environment
 ;; templates and math stuff in LaTeX.
@@ -769,7 +760,6 @@
               ("C-c l e" . eglot-reconnect)
               ("C-c l r" . eglot-rename)
               ("C-c l d" . eldoc-doc-buffer)
-              ("C-c l p" . flymake-show-project-diagnostics)
               ("C-c l i" . eglot-inlay-hints-mode)))
 
 ;; Additional plugins for eglot
@@ -785,21 +775,6 @@
   :after (consult eglot)
   :bind (:map eglot-mode-map
               ("M-g s" . consult-eglot-symbols)))
-
-(use-package sideline
-  :ensure t
-  :hook (flymake-mode . sideline-mode)
-  :custom
-  (sideline-backends-right '(sideline-flymake))
-  (sideline-backends-right-skip-current-line t)) ; don't overlap the line you're on
-
-(use-package sideline-flymake
-  :ensure t
-  :after sideline
-  :custom
-  ;; 'line = show the current line's diagnostics (VSCode-ish, still quiet)
-  ;; 'point = only the diagnostic under point (quietest)
-  (sideline-flymake-display-mode 'line))
 
 ;; Debugger
 (use-package dape
@@ -823,15 +798,18 @@
 (use-package agent-shell
   :ensure t
   :defer t
-  :custom
-  (agent-shell-session-strategy 'prompt)
-  (agent-shell-preferred-agent-config 'opencode)
+  :ensure-system-package ((pi-acp . "npm install -g pi-acp"))
   :config
-  (setq agent-shell-opencode-authentication
-        (agent-shell-opencode-make-authentication :none t))
-  (setq agent-shell-opencode-environment
-        (agent-shell-make-environment-variables
-         :inherit-env t)))
+  ;; Pi harness (pi-harness-final): sessions run pi-box-acp, which starts pi
+  ;; inside its podman box with an empty environment; M-x pi-harness-tutor
+  ;; starts a tutor session. The git override is synced from fish (the
+  ;; GIT_CONFIG_* entries in the exec-path-from-shell block above).
+  ;; The generic M-x agent-shell-start-agent defaults to pi as well.
+  (setq agent-shell-preferred-agent-config 'pi)
+  (require 'agent-shell-pi)
+  (setq agent-shell-pi-acp-command '("pi-box-acp"))
+  (setq agent-shell-pi-environment nil)
+  (setq agent-shell-text-file-capabilities nil))
 
 ;;;========================================
 ;;; (E)Lisp development
@@ -1015,12 +993,6 @@
   :ensure t
   :defer t
   :hook (python-base-mode . pet-mode))
-
-(use-package flymake-ruff
-  :ensure t
-  :hook (python-base-mode . (lambda ()
-                              (flymake-ruff-load)
-                              (flymake-mode 1))))
 
 ;;;========================================
 ;;; Rust
